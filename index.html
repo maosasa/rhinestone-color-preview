@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>ラインストーン色味プレビュー</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #f6f3ee;
+        --panel: #fffdf9;
+        --panel-2: #efe9df;
+        --ink: #262019;
+        --ink-soft: #5d5344;
+        --line: #ddd2bf;
+        --accent: #9a742f;
+        --accent-ink: #7c5c22;
+        --chip-on: #2e2a24;
+        --chip-on-ink: #f7f1e3;
+        --stage-1: #3c4149;
+        --stage-2: #22252b;
+        --shadow: 0 10px 30px rgba(60, 48, 20, .12);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #171512;
+          --panel: #221f1b;
+          --panel-2: #2b2721;
+          --ink: #f0e9db;
+          --ink-soft: #bcae97;
+          --line: #453c2f;
+          --accent: #d3ab5e;
+          --accent-ink: #e6c887;
+          --chip-on: #e9dfc9;
+          --chip-on-ink: #2a251c;
+          --stage-1: #434956;
+          --stage-2: #1d2026;
+          --shadow: 0 10px 30px rgba(0,0,0,.45);
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+        line-height: 1.65;
+      }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 56px; }
+      header { padding: 10px 2px 18px; }
+      h1 {
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+        font-size: clamp(26px, 4.5vw, 38px);
+        font-weight: 600;
+        letter-spacing: .04em;
+        margin: 0 0 8px;
+      }
+      .lead { color: var(--ink-soft); max-width: 46em; margin: 0; font-size: 15px; }
+      .lead strong { color: var(--ink); }
+
+      .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+      @media (max-width: 880px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+      .stage-card {
+        background: linear-gradient(160deg, var(--stage-1), var(--stage-2));
+        border-radius: 18px;
+        padding: 14px;
+        box-shadow: var(--shadow);
+      }
+      .stage-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: #f3eee2; padding: 2px 4px 10px; flex-wrap: wrap; }
+      .stage-head .now { font-size: 14px; }
+      .stage-head .now b { color: #ffd98a; font-weight: 600; }
+      .stage-head .count { font-size: 12.5px; opacity: .75; }
+      canvas#stage { display: block; width: 100%; height: auto; border-radius: 10px; }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 18px 18px 8px;
+        box-shadow: var(--shadow);
+      }
+      .ctl { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px dashed var(--line); }
+      .ctl:last-child { border-bottom: none; margin-bottom: 0; }
+      .ctl h2 {
+        font-size: 13px; letter-spacing: .12em; margin: 0 0 10px;
+        color: var(--accent-ink); font-weight: 700;
+      }
+      .ctl p.hint { font-size: 12.5px; color: var(--ink-soft); margin: 8px 0 0; }
+
+      .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+      .seg button, .chip {
+        appearance: none; border: 1px solid var(--line); background: var(--panel-2);
+        color: var(--ink); border-radius: 999px; padding: 7px 13px; font-size: 13.5px;
+        cursor: pointer; min-height: 36px; font-family: inherit;
+      }
+      .seg button[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
+
+      .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+      .chip { display: inline-flex; align-items: center; gap: 7px; border-radius: 10px; padding: 6px 10px 6px 7px; }
+      .chip .dot {
+        width: 18px; height: 18px; border-radius: 50%; flex: none;
+        border: 1px solid rgba(0,0,0,.25);
+        box-shadow: inset -3px -4px 6px rgba(0,0,0,.28), inset 3px 4px 5px rgba(255,255,255,.55);
+      }
+      .chip[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-ink); border-color: var(--chip-on); }
+      .chip .order {
+        font-size: 11px; background: var(--accent); color: #fff; border-radius: 50%;
+        width: 17px; height: 17px; display: none; align-items: center; justify-content: center; flex: none;
+      }
+      .chip[aria-pressed="true"] .order { display: inline-flex; }
+
+      .swatches { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+      .sw {
+        width: 40px; height: 40px; border-radius: 10px; border: 2px solid transparent;
+        cursor: pointer; padding: 0; position: relative; flex: none;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,.18);
+      }
+      .sw[aria-pressed="true"] { border-color: var(--accent); }
+      .sw span {
+        position: absolute; left: 50%; transform: translateX(-50%); bottom: -19px;
+        font-size: 10.5px; color: var(--ink-soft); white-space: nowrap; display: none;
+      }
+      .sw[aria-pressed="true"] span { display: block; }
+      .swatches { padding-bottom: 20px; }
+      .custom-color { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+      input[type="color"] { width: 44px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); padding: 3px; cursor: pointer; }
+
+      input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 36px; }
+      .range-row { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-soft); }
+
+      .play-btn {
+        width: 100%; padding: 10px; border-radius: 12px; border: 1px solid var(--accent);
+        background: transparent; color: var(--accent-ink); font-size: 14.5px; cursor: pointer; font-family: inherit;
+        min-height: 44px;
+      }
+
+      section.block { margin-top: 26px; }
+      section.block > h2 {
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+        font-size: 20px; margin: 0 0 6px; font-weight: 600; letter-spacing: .03em;
+      }
+      section.block > p { color: var(--ink-soft); font-size: 14px; margin: 0 0 12px; max-width: 48em; }
+      .zoom-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; box-shadow: var(--shadow); }
+      canvas#zoom { display: block; width: 100%; height: auto; }
+
+      .compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+      @media (max-width: 700px) { .compare { grid-template-columns: minmax(0, 1fr); } }
+      .cmp-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; box-shadow: var(--shadow); }
+      .cmp-card h3 { margin: 0 0 8px; font-size: 14px; }
+      .cmp-card h3 small { display: block; font-weight: 400; color: var(--ink-soft); font-size: 12px; margin-top: 2px; }
+      .cmp-card canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+
+      .notes { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow); }
+      .notes h2 { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: 18px; margin: 0 0 10px; }
+      .notes ul { margin: 0; padding-left: 1.2em; font-size: 14px; color: var(--ink-soft); }
+      .notes li { margin-bottom: 6px; }
+      .notes li b { color: var(--ink); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>ラインストーン色味プレビュー</h1>
+        <p class="lead">
+          ドレスに貼る前の色味確認のための試作です。ストーンは<strong>スワロフスキー2088（Xirius Rose）</strong>のカットを前提に、規格外径と上面のファセットまで描いています。判断の中心は<strong>色味</strong>——とくに<strong>クリスタルとクリスタルABは光源で見え方が大きく変わる</strong>ので、光源を3パターン切り替えて比べられます。キラキラは、スケート会場の多方向の照明を前提に「光る確率と強さ」の統計モデルでなんとなく再現しています。
+        </p>
+      </header>
+
+      <div class="layout">
+        <div class="stage-card">
+          <div class="stage-head">
+            <div class="now">光源：<b id="nowLight">リンク照明</b>／メイン：<b id="nowStone">クリスタルAB</b></div>
+            <div class="count" id="nowCount"></div>
+          </div>
+          <canvas id="stage" width="720" height="860" aria-label="ドレスにラインストーンを配置したプレビュー"></canvas>
+        </div>
+
+        <aside class="panel" aria-label="設定">
+          <div class="ctl">
+            <h2>光源</h2>
+            <div class="seg" id="lightSeg" role="group" aria-label="光源プリセット"></div>
+            <p class="hint" id="lightDesc"></p>
+          </div>
+
+          <div class="ctl">
+            <h2>ストーンの色（最大3色ミックス）</h2>
+            <div class="chips" id="stoneChips"></div>
+            <p class="hint">番号がメインカラー（1番）です。下の「光源ごとの見え方」はメインカラーで表示します。</p>
+          </div>
+
+          <div class="ctl">
+            <h2>生地色</h2>
+            <div class="swatches" id="fabricSw"></div>
+            <label class="custom-color">自由に選ぶ <input type="color" id="fabricCustom" value="#3a4a7a" /></label>
+            <p class="hint">フラットバックは底面に銀箔があるため生地色は透けません。生地は「隣に並んだときのコントラスト」で見てください。</p>
+          </div>
+
+          <div class="ctl">
+            <h2>サイズ（2088の外径）</h2>
+            <div class="seg" id="sizeSeg" role="group" aria-label="ストーンサイズ"></div>
+            <p class="hint" id="sizeDia"></p>
+          </div>
+
+          <div class="ctl">
+            <h2>配置パターン</h2>
+            <div class="seg" id="patternSeg" role="group" aria-label="配置パターン">
+              <button type="button" data-pattern="scatter" aria-pressed="true">全体に散らす</button>
+              <button type="button" data-pattern="gradient" aria-pressed="false">グラデーション</button>
+              <button type="button" data-pattern="line" aria-pressed="false">ライン＋散らし</button>
+              <button type="button" data-pattern="grid" aria-pressed="false">グリッド（一様分布）</button>
+              <button type="button" data-pattern="milkyway" aria-pressed="false">天の川</button>
+            </div>
+          </div>
+
+          <div class="ctl">
+            <h2>密度</h2>
+            <input type="range" id="density" min="60" max="520" step="10" value="260" aria-label="ストーンの密度" />
+            <div class="range-row"><span>少なめ</span><span id="densityVal"></span><span>多め</span></div>
+          </div>
+
+          <div class="ctl">
+            <button type="button" class="play-btn" id="playBtn">キラキラを止める</button>
+          </div>
+        </aside>
+      </div>
+
+      <section class="block">
+        <h2>拡大して色味を見る</h2>
+        <p>選択中のストーンを大きく表示しています。2088カットのファセット構成（外径いっぱいのガードル・八角形のテーブル・放射状の面）で描き、中央の粒の下には選択中サイズの規格外径を表示しています。クリスタルABは、粒ごとにコーティングの干渉色がゆっくり移り変わります。光源を切り替えると色の出方が変わります。</p>
+        <div class="zoom-card"><canvas id="zoom" width="1080" height="190" aria-label="ストーンの拡大表示"></canvas></div>
+      </section>
+
+      <section class="block">
+        <h2>光源ごとの見え方</h2>
+        <p>メインカラー（1番）のストーンを、同じ生地の上で3つの光源で並べました。クリスタルとクリスタルABで切り替えると、光源による差がいちばん分かりやすくなります。</p>
+        <div class="compare" id="compare"></div>
+      </section>
+
+      <section class="block">
+        <div class="notes">
+          <h2>この試作の再現モデル</h2>
+          <ul>
+            <li><b>キラキラは統計モデル：</b>会場は多方向から照らされるため角度計算はせず、ストーンの種類ごとに「その瞬間に光っている粒の割合」と「強さ」を決めて、光る粒がランダムに入れ替わるように描いています。</li>
+            <li><b>色味が主役：</b>光る確率・強さは目安の値です。実際に判断してほしいのは、生地とのコントラストと、光源を変えたときの色の寄り方です。</li>
+            <li><b>クリスタル：</b>無色の石＋底面の銀箔の反射が本体。光源の色を拾うので、暖色の照明では温かく、リンクの白色照明では澄んだ白に寄ります。</li>
+            <li><b>クリスタルAB：</b>表面コーティングの薄膜干渉で色が変わる加工。粒ごとの角度の代わりにランダムな位相で色相をずらし、光源ごとに色の出る帯域を変えて近似しています。</li>
+            <li><b>カットと外径：</b>スワロフスキー2088（Xirius Rose）を前提に、上面から見た姿——外径いっぱいの円形ガードル、八角形のテーブル、放射状のクラウンファセット——を描いています。サイズは2088の規格外径（SS10: 2.7–2.9mm／SS16: 3.8–4.0mm／SS20: 4.6–4.8mm／SS30: 6.3–6.5mm）で、描画には範囲の中央値を使っています。</li>
+            <li><b>生地色は透けない：</b>フラットバックは底面の銀箔で不透明なので、ストーンの色は生地に混ざりません。</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      "use strict";
+
+      /* ---------- データ定義 ---------- */
+
+      // ストーン: base=石の色, deep=影側の色, tint=光源色の拾いやすさ(0..1), sparkle=光る強さ, ab=AB加工
+      var STONES = [
+        { id: "crystalAB", name: "クリスタルAB", base: "#edf0f2", deep: "#c2c9d1", tint: 0.55, sparkle: 1.0, ab: true },
+        { id: "crystal",   name: "クリスタル",   base: "#f2f4f6", deep: "#bcc4cd", tint: 0.5,  sparkle: 1.0, ab: false },
+        { id: "lightSiam", name: "ライトシャム", base: "#d2202f", deep: "#7c0e1c", tint: 0.22, sparkle: 0.9, ab: false },
+        { id: "sapphire",  name: "サファイア",   base: "#2a4bab", deep: "#13245c", tint: 0.22, sparkle: 0.9, ab: false },
+        { id: "emerald",   name: "エメラルド",   base: "#0f8a57", deep: "#06452c", tint: 0.22, sparkle: 0.9, ab: false },
+        { id: "rose",      name: "ローズ",       base: "#edaec2", deep: "#b96a87", tint: 0.35, sparkle: 0.95, ab: false },
+        { id: "amethyst",  name: "アメジスト",   base: "#9678c9", deep: "#583d8c", tint: 0.25, sparkle: 0.9, ab: false },
+        { id: "topaz",     name: "トパーズ",     base: "#e0a83c", deep: "#96690f", tint: 0.28, sparkle: 0.95, ab: false },
+        { id: "aquamarine",name: "アクアマリン", base: "#8fd0dd", deep: "#498a9b", tint: 0.35, sparkle: 0.95, ab: false },
+        { id: "peridot",   name: "ペリドット",   base: "#a9c45e", deep: "#677d2c", tint: 0.25, sparkle: 0.9, ab: false },
+        { id: "fuchsia",   name: "フクシア",     base: "#cf3d8b", deep: "#7e1c52", tint: 0.22, sparkle: 0.9, ab: false },
+        { id: "jet",       name: "ジェット",     base: "#26272d", deep: "#060607", tint: 0.3,  sparkle: 0.45, ab: false }
+      ];
+      var stoneById = {};
+      STONES.forEach(function (s) { stoneById[s.id] = s; });
+
+      // 光源: tint=光の色, sparkle=光る粒の割合の倍率, abHue=ABの色相帯域, abSat=ABの彩度
+      var LIGHTS = [
+        { id: "rink", name: "リンク照明", sub: "白色・多方向", tint: "#dfe9ff", sparkle: 1.0,
+          abHue: [205, 255, 300, 335], abSat: 85,
+          desc: "スケートリンクの白い照明。多方向から当たるので、どの瞬間も一定割合の粒が光ります。ABは青〜紫〜ピンクに寄ります。" },
+        { id: "spot", name: "スポットライト", sub: "暖色・舞台照明", tint: "#ffc978", sparkle: 1.15,
+          abHue: [330, 15, 45, 95], abSat: 80,
+          desc: "暖色の舞台照明。クリスタルは温かい白に、ABはピンク〜金〜黄緑に寄ります。リンク照明との差がいちばん出る光源です。" },
+        { id: "day", name: "自然光", sub: "昼間の光", tint: "#ffffff", sparkle: 0.55,
+          abHue: [190, 250, 300, 340], abSat: 55,
+          desc: "昼間の光。キラキラは控えめで、石本来の色味がいちばん素直に出ます。色合わせの基準に。" }
+      ];
+      var lightById = {};
+      LIGHTS.forEach(function (l) { lightById[l.id] = l; });
+
+      var FABRICS = [
+        { name: "黒", color: "#17171b" },
+        { name: "紺", color: "#1d2a52" },
+        { name: "ワイン", color: "#6e1423" },
+        { name: "白", color: "#f2efe9" },
+        { name: "アイスブルー", color: "#bcd6e8" },
+        { name: "エメラルド", color: "#0d5c43" },
+        { name: "ベージュ", color: "#d8c3a5" },
+        { name: "グレー", color: "#8b8f96" }
+      ];
+
+      // サイズはスワロフスキー2088の規格外径。mm は描画用の中央値、dia は規格範囲
+      var SIZES = [
+        { id: "ss10", name: "SS10", mm: 2.8, dia: "2.7–2.9mm" },
+        { id: "ss16", name: "SS16", mm: 4.0, dia: "3.8–4.0mm" },
+        { id: "ss20", name: "SS20", mm: 4.7, dia: "4.6–4.8mm" },
+        { id: "ss30", name: "SS30", mm: 6.4, dia: "6.3–6.5mm" }
+      ];
+
+      var state = {
+        light: "rink",
+        selected: ["crystalAB"],
+        fabric: "#17171b",
+        size: "ss20",
+        pattern: "scatter",
+        density: 260,
+        playing: !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      };
+
+      /* ---------- 色ユーティリティ ---------- */
+      function hexToRgb(hex) {
+        var n = parseInt(hex.slice(1), 16);
+        return [n >> 16 & 255, n >> 8 & 255, n & 255];
+      }
+      function mix(hexA, hexB, t) {
+        var a = hexToRgb(hexA), b = hexToRgb(hexB);
+        return "rgb(" + Math.round(a[0] + (b[0] - a[0]) * t) + "," +
+                        Math.round(a[1] + (b[1] - a[1]) * t) + "," +
+                        Math.round(a[2] + (b[2] - a[2]) * t) + ")";
+      }
+      function paletteHue(palette, u) {
+        var n = palette.length - 1;
+        var f = Math.min(u, 0.9999) * n;
+        var i = Math.floor(f);
+        var a = palette[i], b = palette[i + 1];
+        var d = b - a;
+        if (d < -180) d += 360; if (d > 180) d -= 360;
+        var h = a + d * (f - i);
+        return ((h % 360) + 360) % 360;
+      }
+
+      /* ---------- ストーン描画 ---------- */
+      // 2088カット（Xirius Rose）の上面ファセット:
+      // 外径いっぱいの円形ガードルの内側に、八角形のテーブルと16面のクラウンファセットを描く
+      function drawCut2088(ctx, r, phase, tw) {
+        var rot = phase * Math.PI * 2;
+        var tr = r * 0.46;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.98, 0, Math.PI * 2);
+        ctx.clip();
+        for (var fi = 0; fi < 16; fi++) {
+          var a0 = rot + fi * Math.PI / 8;
+          var a1 = rot + (fi + 1) * Math.PI / 8;
+          var fl = 0.5 + 0.5 * Math.sin(phase * 43.7 + fi * 2.4);
+          var bright = (fi % 2 === 0 ? 0.13 : -0.05) + fl * 0.08 + tw * 0.20 * fl;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a0) * tr, Math.sin(a0) * tr);
+          ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+          ctx.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+          ctx.lineTo(Math.cos(a1) * tr, Math.sin(a1) * tr);
+          ctx.closePath();
+          ctx.fillStyle = bright >= 0
+            ? "rgba(255,255,255," + Math.min(0.6, bright) + ")"
+            : "rgba(0,0,0," + Math.min(0.35, -bright) + ")";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.16)";
+          ctx.lineWidth = Math.max(0.5, r * 0.02);
+          ctx.stroke();
+        }
+        // テーブル（八角形）
+        ctx.beginPath();
+        for (var vi = 0; vi < 8; vi++) {
+          var va = rot + Math.PI / 8 + vi * Math.PI / 4;
+          var vx = Math.cos(va) * tr, vy = Math.sin(va) * tr;
+          if (vi === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "rgba(255,255,255," + (0.10 + tw * 0.16) + ")";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.5)";
+        ctx.lineWidth = Math.max(0.5, r * 0.025);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // tw: 0..1 キラキラの瞬間強さ / phase: ABの位相 / t: 時刻(秒)
+      function drawStone(ctx, x, y, r, stone, light, tw, phase, t) {
+        ctx.save();
+        ctx.translate(x, y);
+
+        // 本体: 銀箔ベースの不透明な石。光源色を tint の割合で拾う
+        var g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.05);
+        g.addColorStop(0, mix(stone.base, "#ffffff", 0.35 + tw * 0.4));
+        g.addColorStop(0.45, mix(stone.base, light.tint, stone.tint * 0.55));
+        g.addColorStop(1, mix(stone.deep, light.tint, stone.tint * 0.25));
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = g;
+        ctx.fill();
+
+        // 外径（ガードル）の輪郭
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.97, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(0,0,0,0.22)";
+        ctx.lineWidth = Math.max(0.5, r * 0.05);
+        ctx.stroke();
+        // 2088カットの上面ファセット（大きく表示されるときだけ面を描き分ける）
+        if (r >= 8) {
+          drawCut2088(ctx, r, phase, tw);
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(255,255,255,0.35)";
+          ctx.lineWidth = Math.max(0.5, r * 0.08);
+          ctx.stroke();
+        }
+
+        // AB加工: 干渉色の膜。位相と時刻で色相がゆっくり回る
+        if (stone.ab) {
+          var u = (phase + t * 0.013) % 1;
+          var hue = paletteHue(light.abHue, u);
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2);
+          ctx.fillStyle = "hsla(" + hue + "," + light.abSat + "%,68%," + (0.30 + tw * 0.25) + ")";
+          ctx.fill();
+          var hg = ctx.createRadialGradient(-r * 0.3, -r * 0.35, 0, 0, 0, r);
+          hg.addColorStop(0, "hsla(" + ((hue + 60) % 360) + "," + light.abSat + "%,80%,0.35)");
+          hg.addColorStop(1, "hsla(0,0%,100%,0)");
+          ctx.fillStyle = hg;
+          ctx.fill();
+        }
+
+        // ハイライト
+        ctx.beginPath();
+        ctx.arc(-r * 0.34, -r * 0.38, r * (0.16 + tw * 0.1), 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255," + (0.5 + tw * 0.5) + ")";
+        ctx.fill();
+
+        // グリント: 光った瞬間の十字フレア
+        if (tw > 0.55) {
+          var a = (tw - 0.55) / 0.45;
+          var L = r * (2.2 + a * 2.4);
+          ctx.strokeStyle = "rgba(255,255,255," + (a * 0.85) + ")";
+          ctx.lineWidth = Math.max(0.6, r * 0.14);
+          ctx.beginPath();
+          ctx.moveTo(-L, 0); ctx.lineTo(L, 0);
+          ctx.moveTo(0, -L); ctx.lineTo(0, L);
+          ctx.stroke();
+          var gg = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 2.1);
+          gg.addColorStop(0, "rgba(255,255,255," + (a * 0.5) + ")");
+          gg.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+          ctx.fillStyle = gg;
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 統計的な瞬き: 位相のずれた2つの正弦波の積 → たまに鋭く光る
+      function twinkleOf(p, t, light, stone) {
+        var v = Math.sin(t * p.spd + p.ph1) * Math.sin(t * p.spd * 0.63 + p.ph2);
+        var th = 1 - 0.34 * light.sparkle * stone.sparkle;
+        var s = Math.max(0, (v - th) / (1 - th));
+        return Math.min(1, s * 1.6) * p.amp + 0.10 * (0.5 + 0.5 * Math.sin(t * 0.9 + p.ph1));
+      }
+      function makeParticle(x, y, stoneId) {
+        return {
+          x: x, y: y, stone: stoneById[stoneId],
+          ph1: Math.random() * Math.PI * 2,
+          ph2: Math.random() * Math.PI * 2,
+          spd: 0.7 + Math.random() * 1.5,
+          amp: 0.55 + Math.random() * 0.45,
+          abPhase: Math.random()
+        };
+      }
+
+      /* ---------- ドレスの形 ---------- */
+      var DW = 720, DH = 860;
+      function dressPath() {
+        var p = new Path2D();
+        p.moveTo(288, 58);
+        p.bezierCurveTo(322, 96, 398, 96, 432, 58);      // ネックライン
+        p.bezierCurveTo(446, 140, 452, 210, 447, 285);   // 右袖ぐり〜脇
+        p.bezierCurveTo(443, 340, 436, 380, 428, 408);   // ウエスト右
+        p.bezierCurveTo(505, 490, 572, 640, 598, 788);   // スカート右
+        p.bezierCurveTo(430, 816, 290, 816, 122, 788);   // 裾
+        p.bezierCurveTo(148, 640, 215, 490, 292, 408);   // スカート左
+        p.bezierCurveTo(284, 380, 277, 340, 273, 285);   // ウエスト左
+        p.bezierCurveTo(268, 210, 274, 140, 288, 58);    // 左袖ぐり
+        p.closePath();
+        return p;
+      }
+      var DRESS = dressPath();
+      var probe = document.createElement("canvas").getContext("2d");
+      function insideDress(x, y) { return probe.isPointInPath(DRESS, x, y); }
+
+      function necklinePoint(u) {
+        // ネックラインの3次ベジェ近似
+        var p0 = [288, 58], p1 = [322, 96], p2 = [398, 96], p3 = [432, 58];
+        var v = 1 - u;
+        return [
+          v*v*v*p0[0] + 3*v*v*u*p1[0] + 3*v*u*u*p2[0] + u*u*u*p3[0],
+          v*v*v*p0[1] + 3*v*v*u*p1[1] + 3*v*u*u*p2[1] + u*u*u*p3[1]
+        ];
+      }
+
+      var dressStones = [];
+      function stoneRadius() {
+        var s = SIZES.filter(function (z) { return z.id === state.size; })[0];
+        return s.mm * 0.85;
+      }
+      function regenerate() {
+        dressStones = [];
+        var target = state.density;
+        var tries = 0;
+        function pickStoneId() {
+          return state.selected[Math.floor(Math.random() * state.selected.length)];
+        }
+        function finishRegen() {
+          document.getElementById("nowCount").textContent = "配置 " + dressStones.length + " 粒";
+          document.getElementById("densityVal").textContent = "約 " + state.density + " 粒";
+        }
+        if (state.pattern === "grid") {
+          // 規則的な一様分布: 千鳥格子で均等に並べる（間隔は密度から逆算）
+          var spacing = Math.sqrt(500 * 760 * 0.52 / target);
+          var rowH = spacing * 0.87;
+          var row = 0;
+          for (var gy = 64; gy < 812; gy += rowH, row++) {
+            var off = (row % 2) * spacing * 0.5;
+            for (var gx = 116 + off; gx < 608; gx += spacing) {
+              if (insideDress(gx, gy)) dressStones.push(makeParticle(gx, gy, pickStoneId()));
+            }
+          }
+          finishRegen();
+          return;
+        }
+        if (state.pattern === "milkyway") {
+          // 天の川: S字の帯に沿い、濃淡をつけながら点の集合で流れを描く
+          var P = [[305, 100], [455, 290], [240, 560], [455, 780]];
+          var placed = 0, mtries = 0;
+          while (placed < target && mtries < target * 90) {
+            mtries++;
+            var t = Math.random();
+            var mt = 1 - t;
+            var bx = mt*mt*mt*P[0][0] + 3*mt*mt*t*P[1][0] + 3*mt*t*t*P[2][0] + t*t*t*P[3][0];
+            var by = mt*mt*mt*P[0][1] + 3*mt*mt*t*P[1][1] + 3*mt*t*t*P[2][1] + t*t*t*P[3][1];
+            var dx = 3*mt*mt*(P[1][0]-P[0][0]) + 6*mt*t*(P[2][0]-P[1][0]) + 3*t*t*(P[3][0]-P[2][0]);
+            var dy = 3*mt*mt*(P[1][1]-P[0][1]) + 6*mt*t*(P[2][1]-P[1][1]) + 3*t*t*(P[3][1]-P[2][1]);
+            var len = Math.sqrt(dx*dx + dy*dy) || 1;
+            // 濃淡: 明るく密集する「芯」を2か所作り、その間は薄くする
+            var knot = 0.40 + 0.60 * Math.pow(Math.abs(Math.sin(t * Math.PI * 1.15 + 0.3)), 1.5);
+            if (Math.random() > knot) continue;
+            var width = 15 + 42 * (0.35 + 0.65 * Math.sin(t * Math.PI));
+            var g = (Math.random() + Math.random() + Math.random()) / 3 - 0.5;
+            var px = bx + (-dy / len) * g * 2 * width;
+            var py = by + (dx / len) * g * 2 * width;
+            if (!insideDress(px, py)) continue;
+            dressStones.push(makeParticle(px, py, pickStoneId()));
+            placed++;
+          }
+          // 帯の周囲にまばらな星屑
+          var extra = Math.floor(target * 0.12), eplaced = 0, etries = 0;
+          while (eplaced < extra && etries < extra * 60 + 60) {
+            etries++;
+            var ex = 110 + Math.random() * 500;
+            var ey = 55 + Math.random() * 760;
+            if (!insideDress(ex, ey)) continue;
+            dressStones.push(makeParticle(ex, ey, pickStoneId()));
+            eplaced++;
+          }
+          finishRegen();
+          return;
+        }
+        if (state.pattern === "line") {
+          var lineCount = Math.floor(target * 0.45);
+          for (var i = 0; i < lineCount; i++) {
+            var u = i / Math.max(1, lineCount - 1);
+            var pt;
+            if (i % 2 === 0) { pt = necklinePoint(u); pt[1] += 16 + Math.random() * 5; }
+            else { pt = [292 + (428 - 292) * u, 404 + Math.sin(u * Math.PI) * 6 + (Math.random() * 5 - 2.5)]; }
+            dressStones.push(makeParticle(pt[0], pt[1], pickStoneId()));
+          }
+          target = Math.floor(target * 0.55);
+        }
+        while (dressStones.length < target + (state.pattern === "line" ? Math.floor(state.density * 0.45) : 0) && tries < target * 60) {
+          tries++;
+          var x = 110 + Math.random() * 500;
+          var y = 55 + Math.random() * 760;
+          if (!insideDress(x, y)) continue;
+          if (state.pattern === "gradient") {
+            var accept = 1.18 - (y - 55) / 760;
+            if (Math.random() > accept) continue;
+          }
+          dressStones.push(makeParticle(x, y, pickStoneId()));
+        }
+        finishRegen();
+      }
+      function recolorStones() {
+        dressStones.forEach(function (p) {
+          p.stone = stoneById[state.selected[Math.floor(Math.random() * state.selected.length)]];
+        });
+      }
+
+      /* ---------- メインステージ描画 ---------- */
+      var stage = document.getElementById("stage");
+      var sctx = stage.getContext("2d");
+      function drawStage(t) {
+        var light = lightById[state.light];
+        sctx.clearRect(0, 0, DW, DH);
+
+        // ドレス本体
+        sctx.save();
+        sctx.clip(DRESS);
+        var fg = sctx.createLinearGradient(0, 0, 0, DH);
+        fg.addColorStop(0, mix(state.fabric, "#ffffff", 0.10));
+        fg.addColorStop(0.5, state.fabric.charAt(0) === "#" ? mix(state.fabric, "#000000", 0.02) : state.fabric);
+        fg.addColorStop(1, mix(state.fabric, "#000000", 0.16));
+        sctx.fillStyle = fg;
+        sctx.fillRect(0, 0, DW, DH);
+        // 陰影（体の曲面っぽく）
+        var shade = sctx.createLinearGradient(240, 0, 480, 0);
+        shade.addColorStop(0, "rgba(0,0,0,0.20)");
+        shade.addColorStop(0.5, "rgba(255,255,255,0.07)");
+        shade.addColorStop(1, "rgba(0,0,0,0.20)");
+        sctx.fillStyle = shade;
+        sctx.fillRect(0, 0, DW, DH);
+        // ウエストの切り替え線
+        sctx.beginPath();
+        sctx.moveTo(288, 406);
+        sctx.quadraticCurveTo(360, 420, 432, 406);
+        sctx.strokeStyle = "rgba(0,0,0,0.25)";
+        sctx.lineWidth = 2;
+        sctx.stroke();
+        sctx.restore();
+        sctx.beginPath();
+        sctx.strokeStyle = "rgba(255,255,255,0.20)";
+        sctx.lineWidth = 1.5;
+        sctx.stroke(DRESS);
+
+        var r = stoneRadius();
+        for (var i = 0; i < dressStones.length; i++) {
+          var p = dressStones[i];
+          drawStone(sctx, p.x, p.y, r, p.stone, light, twinkleOf(p, t, light, p.stone), p.abPhase, t);
+        }
+      }
+
+      /* ---------- 拡大表示 ---------- */
+      var zoom = document.getElementById("zoom");
+      var zctx = zoom.getContext("2d");
+      var zoomParticles = [];
+      function rebuildZoom() {
+        zoomParticles = state.selected.map(function (id) {
+          var arr = [];
+          for (var i = 0; i < 5; i++) arr.push(makeParticle(0, 0, id));
+          return arr;
+        });
+      }
+      function drawZoom(t) {
+        var W = zoom.width, H = zoom.height;
+        var light = lightById[state.light];
+        zctx.clearRect(0, 0, W, H);
+        // 生地の帯
+        zctx.fillStyle = mix(state.fabric, "#000000", 0.05);
+        zctx.fillRect(0, 0, W, H);
+        var shade = zctx.createLinearGradient(0, 0, 0, H);
+        shade.addColorStop(0, "rgba(255,255,255,0.10)");
+        shade.addColorStop(1, "rgba(0,0,0,0.18)");
+        zctx.fillStyle = shade;
+        zctx.fillRect(0, 0, W, H);
+
+        var groups = state.selected.length;
+        var gw = W / groups;
+        var sizeObj = SIZES.filter(function (z) { return z.id === state.size; })[0];
+        var frgb = hexToRgb(state.fabric);
+        var lum = (0.299 * frgb[0] + 0.587 * frgb[1] + 0.114 * frgb[2]) / 255;
+        var onFabric = lum > 0.62 ? "30,28,24" : "255,255,255";
+        state.selected.forEach(function (id, gi) {
+          var stone = stoneById[id];
+          for (var i = 0; i < 5; i++) {
+            var p = zoomParticles[gi][i];
+            var x = gw * gi + gw * (i + 0.5) / 5;
+            drawStone(zctx, x, 74, 34, stone, light, twinkleOf(p, t, light, stone), p.abPhase, t);
+          }
+          // 中央の粒の下に、外径の寸法線と2088の規格外径
+          var cx = gw * gi + gw / 2;
+          zctx.strokeStyle = "rgba(" + onFabric + ",0.55)";
+          zctx.lineWidth = 1;
+          zctx.beginPath();
+          zctx.moveTo(cx - 34, 121); zctx.lineTo(cx + 34, 121);
+          zctx.moveTo(cx - 34, 115); zctx.lineTo(cx - 34, 127);
+          zctx.moveTo(cx + 34, 115); zctx.lineTo(cx + 34, 127);
+          zctx.stroke();
+          zctx.fillStyle = "rgba(" + onFabric + ",0.8)";
+          zctx.font = "13px sans-serif";
+          zctx.textAlign = "center";
+          zctx.fillText("外径 " + sizeObj.dia, cx, 143);
+          zctx.fillStyle = "rgba(" + onFabric + ",0.92)";
+          zctx.font = "600 19px sans-serif";
+          zctx.fillText(stone.name, cx, 170);
+        });
+      }
+
+      /* ---------- 光源比較 ---------- */
+      var compareEl = document.getElementById("compare");
+      var cmpItems = LIGHTS.map(function (light) {
+        var card = document.createElement("div");
+        card.className = "cmp-card";
+        var h = document.createElement("h3");
+        h.textContent = light.name;
+        var small = document.createElement("small");
+        small.textContent = light.sub;
+        h.appendChild(small);
+        var cv = document.createElement("canvas");
+        cv.width = 300; cv.height = 168;
+        cv.setAttribute("aria-label", light.name + "での見え方");
+        card.appendChild(h);
+        card.appendChild(cv);
+        compareEl.appendChild(card);
+        var particles = [];
+        for (var gy = 0; gy < 4; gy++) {
+          for (var gx = 0; gx < 7; gx++) {
+            var p = makeParticle(30 + gx * 40 + (Math.random() * 10 - 5), 26 + gy * 38 + (Math.random() * 8 - 4), state.selected[0]);
+            particles.push(p);
+          }
+        }
+        return { light: light, ctx: cv.getContext("2d"), particles: particles };
+      });
+      function drawCompare(t) {
+        cmpItems.forEach(function (item) {
+          var ctx = item.ctx;
+          ctx.clearRect(0, 0, 300, 168);
+          ctx.fillStyle = mix(state.fabric, "#000000", 0.05);
+          ctx.fillRect(0, 0, 300, 168);
+          var stone = stoneById[state.selected[0]];
+          item.particles.forEach(function (p) {
+            drawStone(ctx, p.x, p.y, 11.5, stone, item.light, twinkleOf(p, t, item.light, stone), p.abPhase, t);
+          });
+        });
+      }
+
+      /* ---------- アニメーションループ ---------- */
+      var startTime = performance.now();
+      function frame(now) {
+        var t = (now - startTime) / 1000;
+        drawStage(t);
+        drawZoom(t);
+        drawCompare(t);
+        if (state.playing) requestAnimationFrame(frame);
+      }
+      function kick() {
+        if (state.playing) requestAnimationFrame(frame);
+        else { drawStage(1.2); drawZoom(1.2); drawCompare(1.2); }
+      }
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && state.playing) requestAnimationFrame(frame);
+      });
+
+      /* ---------- コントロール構築 ---------- */
+      function buildSeg(el, items, current, onPick) {
+        el.innerHTML = "";
+        items.forEach(function (item) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.textContent = item.name;
+          b.setAttribute("aria-pressed", item.id === current ? "true" : "false");
+          b.addEventListener("click", function () {
+            onPick(item.id);
+            Array.prototype.forEach.call(el.querySelectorAll("button"), function (x) {
+              x.setAttribute("aria-pressed", x === b ? "true" : "false");
+            });
+          });
+          el.appendChild(b);
+        });
+      }
+
+      buildSeg(document.getElementById("lightSeg"), LIGHTS, state.light, function (id) {
+        state.light = id;
+        var l = lightById[id];
+        document.getElementById("nowLight").textContent = l.name;
+        document.getElementById("lightDesc").textContent = l.desc;
+        kick();
+      });
+      document.getElementById("lightDesc").textContent = lightById[state.light].desc;
+
+      function updateSizeDia() {
+        var s = SIZES.filter(function (z) { return z.id === state.size; })[0];
+        document.getElementById("sizeDia").textContent =
+          "スワロフスキー2088の規格外径は " + s.name + " で " + s.dia + "。描画には範囲の中央値を使っています。";
+      }
+      buildSeg(document.getElementById("sizeSeg"), SIZES, state.size, function (id) {
+        state.size = id;
+        updateSizeDia();
+        kick();
+      });
+      updateSizeDia();
+
+      // ストーンチップ
+      var chipsEl = document.getElementById("stoneChips");
+      function renderChips() {
+        chipsEl.innerHTML = "";
+        STONES.forEach(function (s) {
+          var idx = state.selected.indexOf(s.id);
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "chip";
+          b.setAttribute("aria-pressed", idx >= 0 ? "true" : "false");
+          var dot = document.createElement("span");
+          dot.className = "dot";
+          dot.style.background = s.ab
+            ? "linear-gradient(135deg,#f6d8e8,#cfe4f7 45%,#e6f3d8 75%,#f3e3c2)"
+            : "radial-gradient(circle at 35% 32%," + mix(s.base, "#ffffff", 0.45) + "," + s.base + " 55%," + s.deep + ")";
+          var order = document.createElement("span");
+          order.className = "order";
+          order.textContent = String(idx + 1);
+          var label = document.createElement("span");
+          label.textContent = s.name;
+          b.appendChild(dot); b.appendChild(order); b.appendChild(label);
+          b.addEventListener("click", function () {
+            var i = state.selected.indexOf(s.id);
+            if (i >= 0) {
+              if (state.selected.length === 1) return; // 最低1色は残す
+              state.selected.splice(i, 1);
+            } else {
+              if (state.selected.length >= 3) state.selected.shift();
+              state.selected.push(s.id);
+            }
+            document.getElementById("nowStone").textContent = stoneById[state.selected[0]].name;
+            renderChips();
+            recolorStones();
+            rebuildZoom();
+            kick();
+          });
+          chipsEl.appendChild(b);
+        });
+      }
+      renderChips();
+      document.getElementById("nowStone").textContent = stoneById[state.selected[0]].name;
+
+      // 生地スウォッチ
+      var fabEl = document.getElementById("fabricSw");
+      function renderFabrics() {
+        fabEl.innerHTML = "";
+        FABRICS.forEach(function (f) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "sw";
+          b.style.background = f.color;
+          b.setAttribute("aria-pressed", state.fabric === f.color ? "true" : "false");
+          b.setAttribute("aria-label", "生地色 " + f.name);
+          var span = document.createElement("span");
+          span.textContent = f.name;
+          b.appendChild(span);
+          b.addEventListener("click", function () {
+            state.fabric = f.color;
+            renderFabrics();
+            kick();
+          });
+          fabEl.appendChild(b);
+        });
+      }
+      renderFabrics();
+      document.getElementById("fabricCustom").addEventListener("input", function (e) {
+        state.fabric = e.target.value;
+        renderFabrics();
+        kick();
+      });
+
+      // 配置パターン
+      document.getElementById("patternSeg").addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        state.pattern = b.getAttribute("data-pattern");
+        Array.prototype.forEach.call(this.querySelectorAll("button"), function (x) {
+          x.setAttribute("aria-pressed", x === b ? "true" : "false");
+        });
+        regenerate();
+        kick();
+      });
+
+      // 密度
+      var densityEl = document.getElementById("density");
+      densityEl.addEventListener("input", function () {
+        state.density = parseInt(densityEl.value, 10);
+        regenerate();
+        kick();
+      });
+
+      // 再生/停止
+      var playBtn = document.getElementById("playBtn");
+      function syncPlayBtn() { playBtn.textContent = state.playing ? "キラキラを止める" : "キラキラを動かす"; }
+      playBtn.addEventListener("click", function () {
+        state.playing = !state.playing;
+        syncPlayBtn();
+        kick();
+      });
+      syncPlayBtn();
+
+      /* ---------- 初期化 ---------- */
+      regenerate();
+      rebuildZoom();
+      kick();
+    </script>
+  </body>
+</html>
