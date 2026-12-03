@@ -175,7 +175,7 @@
             <div class="now">光源：<b id="nowLight">リンク照明</b>／メイン：<b id="nowStone">クリスタルAB</b></div>
             <div class="count" id="nowCount"></div>
           </div>
-          <canvas id="stage" width="720" height="860" aria-label="ドレスにラインストーンを配置したプレビュー"></canvas>
+          <canvas id="stage" width="720" height="660" aria-label="ドレスにラインストーンを配置したプレビュー"></canvas>
         </div>
 
         <aside class="panel" aria-label="設定">
@@ -208,7 +208,6 @@
             <h2>配置パターン</h2>
             <div class="seg" id="patternSeg" role="group" aria-label="配置パターン">
               <button type="button" data-pattern="scatter" aria-pressed="true">全体に散らす</button>
-              <button type="button" data-pattern="gradient" aria-pressed="false">グラデーション</button>
               <button type="button" data-pattern="line" aria-pressed="false">ライン＋散らし</button>
               <button type="button" data-pattern="grid" aria-pressed="false">グリッド（一様分布）</button>
               <button type="button" data-pattern="milkyway" aria-pressed="false">天の川</button>
@@ -481,18 +480,25 @@
       }
 
       /* ---------- ドレスの形 ---------- */
-      var DW = 720, DH = 860;
+      var DW = 720, DH = 660;
       function dressPath() {
+        // 半袖ワンピース: スクープネック＋半袖、ウエスト切り替えの短いフレアスカート（スケート丈）
         var p = new Path2D();
-        p.moveTo(288, 58);
-        p.bezierCurveTo(322, 96, 398, 96, 432, 58);      // ネックライン
-        p.bezierCurveTo(446, 140, 452, 210, 447, 285);   // 右袖ぐり〜脇
-        p.bezierCurveTo(443, 340, 436, 380, 428, 408);   // ウエスト右
-        p.bezierCurveTo(505, 490, 572, 640, 598, 788);   // スカート右
-        p.bezierCurveTo(430, 816, 290, 816, 122, 788);   // 裾
-        p.bezierCurveTo(148, 640, 215, 490, 292, 408);   // スカート左
-        p.bezierCurveTo(284, 380, 277, 340, 273, 285);   // ウエスト左
-        p.bezierCurveTo(268, 210, 274, 140, 288, 58);    // 左袖ぐり
+        p.moveTo(300, 52);
+        p.bezierCurveTo(330, 94, 390, 94, 420, 52);      // ネックライン
+        p.bezierCurveTo(452, 58, 484, 66, 510, 76);      // 右肩
+        p.bezierCurveTo(524, 116, 530, 138, 532, 158);   // 右袖の外側
+        p.bezierCurveTo(505, 172, 478, 180, 452, 184);   // 右袖口
+        p.bezierCurveTo(444, 190, 439, 196, 436, 204);   // 右脇下
+        p.bezierCurveTo(430, 250, 426, 292, 424, 330);   // 右脇〜ウエスト
+        p.bezierCurveTo(478, 396, 532, 472, 566, 552);   // スカート右（フレア）
+        p.bezierCurveTo(440, 594, 280, 594, 154, 552);   // 裾
+        p.bezierCurveTo(188, 472, 242, 396, 296, 330);   // スカート左
+        p.bezierCurveTo(294, 292, 290, 250, 284, 204);   // 左脇〜ウエスト
+        p.bezierCurveTo(281, 196, 276, 190, 268, 184);   // 左脇下
+        p.bezierCurveTo(242, 180, 215, 172, 188, 158);   // 左袖口
+        p.bezierCurveTo(190, 138, 196, 116, 210, 76);    // 左袖の外側〜肩先
+        p.bezierCurveTo(236, 66, 268, 58, 300, 52);      // 左肩
         p.closePath();
         return p;
       }
@@ -502,7 +508,7 @@
 
       function necklinePoint(u) {
         // ネックラインの3次ベジェ近似
-        var p0 = [288, 58], p1 = [322, 96], p2 = [398, 96], p3 = [432, 58];
+        var p0 = [300, 52], p1 = [330, 94], p2 = [390, 94], p3 = [420, 52];
         var v = 1 - u;
         return [
           v*v*v*p0[0] + 3*v*v*u*p1[0] + 3*v*u*u*p2[0] + u*u*u*p3[0],
@@ -528,12 +534,12 @@
         }
         if (state.pattern === "grid") {
           // 規則的な一様分布: 千鳥格子で均等に並べる（間隔は密度から逆算）
-          var spacing = Math.sqrt(500 * 760 * 0.52 / target);
+          var spacing = Math.sqrt(165000 / target);
           var rowH = spacing * 0.87;
           var row = 0;
-          for (var gy = 64; gy < 812; gy += rowH, row++) {
+          for (var gy = 58; gy < 600; gy += rowH, row++) {
             var off = (row % 2) * spacing * 0.5;
-            for (var gx = 116 + off; gx < 608; gx += spacing) {
+            for (var gx = 150 + off; gx < 575; gx += spacing) {
               if (insideDress(gx, gy)) dressStones.push(makeParticle(gx, gy, pickStoneId()));
             }
           }
@@ -542,7 +548,7 @@
         }
         if (state.pattern === "milkyway") {
           // 天の川: S字の帯に沿い、濃淡をつけながら点の集合で流れを描く
-          var P = [[305, 100], [455, 290], [240, 560], [455, 780]];
+          var P = [[320, 95], [445, 235], [265, 415], [440, 545]];
           var placed = 0, mtries = 0;
           while (placed < target && mtries < target * 90) {
             mtries++;
@@ -568,8 +574,8 @@
           var extra = Math.floor(target * 0.12), eplaced = 0, etries = 0;
           while (eplaced < extra && etries < extra * 60 + 60) {
             etries++;
-            var ex = 110 + Math.random() * 500;
-            var ey = 55 + Math.random() * 760;
+            var ex = 145 + Math.random() * 430;
+            var ey = 48 + Math.random() * 555;
             if (!insideDress(ex, ey)) continue;
             dressStones.push(makeParticle(ex, ey, pickStoneId()));
             eplaced++;
@@ -583,20 +589,16 @@
             var u = i / Math.max(1, lineCount - 1);
             var pt;
             if (i % 2 === 0) { pt = necklinePoint(u); pt[1] += 16 + Math.random() * 5; }
-            else { pt = [292 + (428 - 292) * u, 404 + Math.sin(u * Math.PI) * 6 + (Math.random() * 5 - 2.5)]; }
+            else { pt = [296 + (424 - 296) * u, 326 + Math.sin(u * Math.PI) * 6 + (Math.random() * 5 - 2.5)]; }
             dressStones.push(makeParticle(pt[0], pt[1], pickStoneId()));
           }
           target = Math.floor(target * 0.55);
         }
         while (dressStones.length < target + (state.pattern === "line" ? Math.floor(state.density * 0.45) : 0) && tries < target * 60) {
           tries++;
-          var x = 110 + Math.random() * 500;
-          var y = 55 + Math.random() * 760;
+          var x = 140 + Math.random() * 440;
+          var y = 45 + Math.random() * 560;
           if (!insideDress(x, y)) continue;
-          if (state.pattern === "gradient") {
-            var accept = 1.18 - (y - 55) / 760;
-            if (Math.random() > accept) continue;
-          }
           dressStones.push(makeParticle(x, y, pickStoneId()));
         }
         finishRegen();
@@ -632,10 +634,18 @@
         sctx.fillRect(0, 0, DW, DH);
         // ウエストの切り替え線
         sctx.beginPath();
-        sctx.moveTo(288, 406);
-        sctx.quadraticCurveTo(360, 420, 432, 406);
+        sctx.moveTo(296, 328);
+        sctx.quadraticCurveTo(360, 342, 424, 328);
         sctx.strokeStyle = "rgba(0,0,0,0.25)";
         sctx.lineWidth = 2;
+        sctx.stroke();
+        // 袖口のライン
+        sctx.beginPath();
+        sctx.moveTo(524, 146);
+        sctx.quadraticCurveTo(488, 158, 456, 170);
+        sctx.moveTo(196, 146);
+        sctx.quadraticCurveTo(232, 158, 264, 170);
+        sctx.strokeStyle = "rgba(0,0,0,0.18)";
         sctx.stroke();
         sctx.restore();
         sctx.beginPath();
